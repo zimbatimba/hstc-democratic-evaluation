@@ -109,7 +109,9 @@ poll_batch 届
 
 ## 文档
 
-在 `docs/db-design/`：
+**离线单文件版**：[`docs/项目文档.html`](docs/项目文档.html)（2.2 MB，浏览器直接打开，含全部设计文档 + SQL + 原型，无需联网）。
+
+Markdown 源文件在 `docs/db-design/`：
 
 | 文档 | 内容 |
 |---|---|
