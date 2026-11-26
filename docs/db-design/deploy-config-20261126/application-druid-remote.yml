@@ -1,0 +1,52 @@
+# =============================================================================
+# 远程数据源直替版（如果你不想外置覆盖，直接替换 jar 内 application-druid.yml）
+# =============================================================================
+# 路径：ruoyi-admin/src/main/resources/application-druid.yml
+# 注意：这种写法会把库口令留在构建产物里，仅适合内网临时环境；
+#       正式环境请用同目录的 application-prod.yml 外置方案。
+# =============================================================================
+
+spring:
+    datasource:
+        type: com.alibaba.druid.pool.DruidDataSource
+        driverClassName: com.mysql.cj.jdbc.Driver
+        druid:
+            master:
+                url: ${DB_URL:jdbc:mysql://192.168.12.36:3307/pollcz?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=GMT%2B8}
+                username: ${DB_USERNAME:polltest}
+                password: ${DB_PASSWORD}
+            slave:
+                enabled: false
+                url:
+                username:
+                password:
+            initialSize: 5
+            minIdle: 10
+            maxActive: 50
+            maxWait: 60000
+            connectTimeout: 30000
+            socketTimeout: 60000
+            timeBetweenEvictionRunsMillis: 60000
+            minEvictableIdleTimeMillis: 300000
+            maxEvictableIdleTimeMillis: 900000
+            validationQuery: SELECT 1 FROM DUAL
+            testWhileIdle: true
+            testOnBorrow: false
+            testOnReturn: false
+            webStatFilter:
+                enabled: false
+            statViewServlet:
+                enabled: false
+                allow: 127.0.0.1
+                url-pattern: /druid/*
+                login-username: ruoyi
+                login-password: ${DRUID_CONSOLE_PASSWORD:change-me}
+            filter:
+                stat:
+                    enabled: true
+                    log-slow-sql: true
+                    slow-sql-millis: 1000
+                    merge-sql: true
+                wall:
+                    config:
+                        multi-statement-allow: true

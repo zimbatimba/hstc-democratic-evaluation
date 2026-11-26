@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.poll.mapper.PollGuardMapper">
+
+    <select id="hasDispatched" resultType="int">
+        select case when exists (
+                   select 1 from poll_bz_detail d
+                   join poll_task t on t.id = d.task_id
+                   where t.batch_id = #{batchId}
+               ) or exists (
+                   select 1 from poll_gb_detail d
+                   join poll_task t on t.id = d.task_id
+                   where t.batch_id = #{batchId}
+               )
+               then 1 else 0 end
+    </select>
+
+    <select id="countVotes" resultType="int">
+        select (select count(*) from poll_bz_result where task_id = #{taskId})
+             + (select count(*) from poll_gb_result where task_id = #{taskId})
+    </select>
+
+</mapper>

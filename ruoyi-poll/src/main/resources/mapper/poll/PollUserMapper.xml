@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.poll.mapper.PollUserMapper">
+
+    <resultMap type="PollUser" id="PollUserResult">
+        <result property="id"              column="id"               />
+        <result property="batchId"         column="batch_id"         />
+        <result property="gh"              column="gh"               />
+        <result property="xm"              column="xm"               />
+        <result property="szdw"            column="szdw"             />
+        <result property="currentIdentity" column="current_identity" />
+        <result property="status"          column="status"           />
+        <result property="createTime"      column="create_time"      />
+        <result property="updateTime"      column="update_time"      />
+    </resultMap>
+
+    <resultMap type="com.ruoyi.poll.domain.vo.PollUserItem" id="PollUserItemResult">
+        <result property="id"              column="id"               />
+        <result property="batchId"         column="batch_id"         />
+        <result property="gh"              column="gh"               />
+        <result property="xm"              column="xm"               />
+        <result property="szdw"            column="szdw"             />
+        <result property="currentIdentity" column="current_identity" />
+        <result property="status"          column="status"           />
+        <result property="bzTotal"         column="bz_total"         />
+        <result property="bzDone"          column="bz_done"          />
+        <result property="gbTotal"         column="gb_total"         />
+        <result property="gbDone"          column="gb_done"          />
+        <result property="bzStatus"        column="bz_status"        />
+        <result property="gbStatus"        column="gb_status"        />
+    </resultMap>
+
+    <sql id="selectPollUserVo">
+        select id, batch_id, gh, xm, szdw, current_identity, status, create_time, update_time
+        from poll_user
+    </sql>
+
+    <select id="selectPollUserById" resultMap="PollUserResult">
+        <include refid="selectPollUserVo"/>
+        where batch_id = #{batchId} and id = #{id}
+    </select>
+
+    <select id="selectPollUserByGh" resultMap="PollUserResult">
+        <include refid="selectPollUserVo"/>
+        where batch_id = #{batchId} and gh = #{gh}
+    </select>
+
+    <select id="selectUnitList" resultType="java.lang.String">
+        select distinct szdw from poll_user
+        where batch_id = #{batchId} and szdw is not null and szdw != ''
+        order by szdw
+    </select>
+
+    <!--
+      一行一个人，附带班子/干部两个任务的应评与已交。
+      明细来自两套域，先 union all 再按任务归类；只统计进行中的任务。
+    -->
+    <select id="selectPollUserList" parameterType="com.ruoyi.poll.domain.vo.PollUserItem" resultMap="PollUserItemResult">
+        select x.id, x.batch_id, x.gh, x.xm, x.szdw, x.current_identity, x.status,
+               x.bz_total, x.bz_done, x.gb_total, x.gb_done, x.bz_status, x.gb_status
+        from (
+            select u.id, u.batch_id, u.gh, u.xm, u.szdw, u.current_identity, u.status,
+                   ifnull(s.bz_total, 0) as bz_total,
+                   ifnull(s.bz_done,  0) as bz_done,
+                   ifnull(s.gb_total, 0) as gb_total,
+                   ifnull(s.gb_done,  0) as gb_done,
+                   case when ifnull(s.bz_total, 0) > 0 and s.bz_done = s.bz_total
+                        then '已完成' else '未完成' end as bz_status,
+                   case when ifnull(s.gb_total, 0) > 0 and s.gb_done = s.gb_total
+                        then '已完成' else '未完成' end as gb_status
+            from poll_user u
+            left join (
+                select d.user_id,
+                       sum(t.target_type = 1)                  as bz_total,
+                       sum(t.target_type = 1 and d.status = 1) as bz_done,
+                       sum(t.target_type = 2)                  as gb_total,
+                       sum(t.target_type = 2 and d.status = 1) as gb_done
+                from (
+                    select user_id, task_id, status from poll_bz_detail
+                    union all
+                    select user_id, task_id, status from poll_gb_detail
+                ) d
+                join poll_task t on t.id = d.task_id
+                where t.batch_id = #{batchId} and t.status = 0
+                group by d.user_id
+            ) s on s.user_id = u.id
+            where u.batch_id = #{batchId}
+        ) x
+        <where>
+            <if test="gh != null and gh != ''">and x.gh like concat('%', #{gh}, '%')</if>
+            <if test="xm != null and xm != ''">and x.xm like concat('%', #{xm}, '%')</if>
+            <if test="szdw != null and szdw != ''">and x.szdw = #{szdw}</if>
+            <if test="status != null and status != ''">and x.status = #{status}</if>
+            <if test="bzStatus != null and bzStatus != ''">and x.bz_status = #{bzStatus}</if>
+            <if test="gbStatus != null and gbStatus != ''">and x.gb_status = #{gbStatus}</if>
+        </where>
+        order by x.gh
+    </select>
+
+    <insert id="insertPollUser" parameterType="PollUser">
+        insert into poll_user (batch_id, gh, xm, szdw, current_identity, status, create_time)
+        values (#{batchId}, #{gh}, #{xm}, #{szdw}, #{currentIdentity}, #{status}, sysdate())
+    </insert>
+
+    <update id="updatePollUser" parameterType="PollUser">
+        update poll_user
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="xm != null and xm != ''">xm = #{xm},</if>
+            <if test="szdw != null">szdw = #{szdw},</if>
+            <if test="currentIdentity != null and currentIdentity != ''">current_identity = #{currentIdentity},</if>
+            <if test="status != null and status != ''">status = #{status},</if>
+        </trim>
+        where batch_id = #{batchId} and id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        update poll_user set status = #{status} where batch_id = #{batchId} and id = #{id}
+    </update>
+
+    <delete id="deletePollUserByIds">
+        delete from poll_user where batch_id = #{batchId} and id in
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <select id="countSubmittedByIds" resultType="int">
+        select count(*) from (
+            select d.user_id
+            from poll_bz_detail d
+            join poll_task t on t.id = d.task_id
+            where t.batch_id = #{batchId} and d.status = 1
+              and d.user_id in
+              <foreach item="id" collection="ids" open="(" separator="," close=")">#{id}</foreach>
+            union all
+            select d.user_id
+            from poll_gb_detail d
+            join poll_task t on t.id = d.task_id
+            where t.batch_id = #{batchId} and d.status = 1
+              and d.user_id in
+              <foreach item="id" collection="ids" open="(" separator="," close=")">#{id}</foreach>
+        ) x
+    </select>
+</mapper>

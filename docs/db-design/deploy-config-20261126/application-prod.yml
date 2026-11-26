@@ -1,0 +1,73 @@
+# =============================================================================
+# 远程环境覆盖配置（外置，不打进 jar）
+# =============================================================================
+# 用法：放到服务器 /opt/ruoyi/config/application-prod.yml
+# 启动：java -jar ruoyi-admin.jar --spring.profiles.active=druid,prod
+#       --spring.config.additional-location=file:/opt/ruoyi/config/
+# 说明：profile 按顺序加载，最后加载的 prod 覆盖 druid 里的值。
+# 所有敏感值走环境变量，未设置时用冒号后的默认值（密码无默认值 = 强制配置）。
+# =============================================================================
+
+spring:
+  datasource:
+    druid:
+      master:
+        # 远程库：guocai 192.168.12.36:3307 / pollcz
+        url: ${DB_URL:jdbc:mysql://192.168.12.36:3307/pollcz?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=GMT%2B8}
+        username: ${DB_USERNAME:polltest}
+        password: ${DB_PASSWORD}
+      # 连接池：按服务器规格微调
+      initialSize: ${DB_POOL_INIT:5}
+      minIdle: ${DB_POOL_MIN:10}
+      maxActive: ${DB_POOL_MAX:50}
+      maxWait: 60000
+      # Druid 监控台：生产建议关掉或只允许本机
+      statViewServlet:
+        enabled: ${DRUID_CONSOLE_ENABLED:false}
+        allow: ${DRUID_CONSOLE_ALLOW:127.0.0.1}
+        login-username: ${DRUID_CONSOLE_USER:ruoyi}
+        login-password: ${DRUID_CONSOLE_PASSWORD:change-me}
+      webStatFilter:
+        enabled: ${DRUID_STAT_ENABLED:false}
+
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: 10s
+
+  # 生产关闭热部署
+  devtools:
+    restart:
+      enabled: false
+
+# 上传目录（Linux 示例；必须存在且可写）
+ruoyi:
+  profile: ${UPLOAD_PATH:/opt/ruoyi/uploadPath}
+  # 记录真实 IP（有 Nginx 反代时建议 true）
+  addressEnabled: ${ADDRESS_ENABLED:true}
+
+# 令牌密钥：必须改，长度建议 32+ 随机串；不设置则启动失败
+token:
+  secret: ${TOKEN_SECRET}
+  expireTime: ${TOKEN_EXPIRE_MINUTES:120}
+
+# 生产日志：关闭 debug
+logging:
+  level:
+    com.ruoyi: ${LOG_LEVEL:info}
+    org.springframework: warn
+  file:
+    name: ${LOG_FILE:/opt/ruoyi/logs/ruoyi-admin.log}
+
+# 生产关闭 Swagger UI 和 Druid 监控页
+springdoc:
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
+
+# 防盗链（按实际域名开）
+referer:
+  enabled: ${REFERER_ENABLED:false}
+  allowed-domains: ${REFERER_DOMAINS:localhost,127.0.0.1}

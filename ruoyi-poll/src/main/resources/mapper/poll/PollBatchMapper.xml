@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.poll.mapper.PollBatchMapper">
+
+    <resultMap type="PollBatch" id="PollBatchResult">
+        <result property="id"         column="id"          />
+        <result property="batchName"  column="batch_name"  />
+        <result property="batchYear"  column="batch_year"  />
+        <result property="status"     column="status"      />
+        <result property="createTime" column="create_time" />
+        <result property="updateTime" column="update_time" />
+    </resultMap>
+
+    <sql id="selectPollBatchVo">
+        select id, batch_name, batch_year, status, create_time, update_time from poll_batch
+    </sql>
+
+    <select id="selectPollBatchList" parameterType="PollBatch" resultMap="PollBatchResult">
+        <include refid="selectPollBatchVo"/>
+        <where>
+            <if test="batchName != null and batchName != ''">and batch_name like concat('%', #{batchName}, '%')</if>
+            <if test="status != null">and status = #{status}</if>
+        </where>
+        order by batch_year desc, id desc
+    </select>
+
+    <select id="selectPollBatchById" resultMap="PollBatchResult">
+        <include refid="selectPollBatchVo"/>
+        where id = #{id}
+    </select>
+
+    <insert id="insertPollBatch" parameterType="PollBatch" useGeneratedKeys="true" keyProperty="id">
+        insert into poll_batch (batch_name, batch_year, status, create_time)
+        values (#{batchName}, #{batchYear}, #{status}, sysdate())
+    </insert>
+
+    <update id="updatePollBatch" parameterType="PollBatch">
+        update poll_batch
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="batchName != null and batchName != ''">batch_name = #{batchName},</if>
+            <if test="batchYear != null">batch_year = #{batchYear},</if>
+            <if test="status != null">status = #{status},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <select id="countByName" resultType="int">
+        select count(*) from poll_batch
+        where batch_name = #{batchName}
+        <if test="excludeId != null">and id != #{excludeId}</if>
+    </select>
+
+    <select id="countRunning" resultType="int">
+        select count(*) from poll_batch
+        where status = 0
+        <if test="excludeId != null">and id != #{excludeId}</if>
+    </select>
+
+    <select id="countTasks" resultType="int">
+        select count(*) from poll_task where batch_id = #{batchId}
+    </select>
+
+    <select id="countUnfinishedTasks" resultType="int">
+        select count(*) from poll_task where batch_id = #{batchId} and status = 0
+    </select>
+
+    <select id="countUsers" resultType="int">
+        select count(*) from poll_user where batch_id = #{batchId}
+    </select>
+
+    <select id="countTargets" resultType="int">
+        select (select count(*) from poll_bz_target where batch_id = #{batchId})
+             + (select count(*) from poll_gb_target where batch_id = #{batchId})
+    </select>
+
+    <select id="countVotes" resultType="int">
+        select (select count(*) from poll_bz_result r
+                  join poll_task t on t.id = r.task_id
+                 where t.batch_id = #{batchId})
+             + (select count(*) from poll_gb_result r
+                  join poll_task t on t.id = r.task_id
+                 where t.batch_id = #{batchId})
+    </select>
+
+    <insert id="copyUsersFromBatch">
+        insert into poll_user (batch_id, gh, xm, szdw, current_identity, status, create_time)
+        select #{toBatchId}, gh, xm, szdw, current_identity, status, sysdate()
+        from poll_user where batch_id = #{fromBatchId}
+    </insert>
+
+    <insert id="copyBzTargetsFromBatch">
+        insert into poll_bz_target (batch_id, dept_type, mc, szdw, `sort`, status, create_time)
+        select #{toBatchId}, dept_type, mc, szdw, `sort`, status, sysdate()
+        from poll_bz_target where batch_id = #{fromBatchId}
+    </insert>
+
+    <insert id="copyGbTargetsFromBatch">
+        insert into poll_gb_target (batch_id, gh, dept_type, mc, szdw, zw, `sort`, status, create_time)
+        select #{toBatchId}, gh, dept_type, mc, szdw, zw, `sort`, status, sysdate()
+        from poll_gb_target where batch_id = #{fromBatchId}
+    </insert>
+
+    <delete id="deleteBzDetailsByBatch">
+        delete from poll_bz_detail
+        where task_id in (select id from poll_task where batch_id = #{batchId})
+    </delete>
+
+    <delete id="deleteGbDetailsByBatch">
+        delete from poll_gb_detail
+        where task_id in (select id from poll_task where batch_id = #{batchId})
+    </delete>
+
+    <delete id="deleteTasksByBatch">
+        delete from poll_task where batch_id = #{batchId}
+    </delete>
+
+    <delete id="deleteUsersByBatch">
+        delete from poll_user where batch_id = #{batchId}
+    </delete>
+
+    <delete id="deleteBzTargetsByBatch">
+        delete from poll_bz_target where batch_id = #{batchId}
+    </delete>
+
+    <delete id="deleteGbTargetsByBatch">
+        delete from poll_gb_target where batch_id = #{batchId}
+    </delete>
+
+    <delete id="deleteBatch">
+        delete from poll_batch where id = #{batchId}
+    </delete>
+
+    <update id="updateBatchStatus">
+        update poll_batch set status = #{status} where id = #{batchId}
+    </update>
+</mapper>

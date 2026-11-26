@@ -1,0 +1,328 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.poll.mapper.PollBzMapper">
+
+    <resultMap type="PollBzDetail" id="BzDetailResult">
+        <result property="id"           column="id"            />
+        <result property="taskId"       column="task_id"       />
+        <result property="userId"       column="user_id"       />
+        <result property="targetId"     column="target_id"     />
+        <result property="identityType" column="identity_type" />
+        <result property="status"       column="status"        />
+        <result property="submitTime"   column="submit_time"   />
+        <result property="createTime"   column="create_time"   />
+    </resultMap>
+
+    <resultMap type="com.ruoyi.poll.domain.vo.ScoreRowVo" id="BzScoreResult">
+        <result property="targetId"    column="target_id"    />
+        <result property="mc"          column="mc"           />
+        <result property="szdw"        column="szdw"         />
+        <result property="deptType"    column="dept_type"    />
+        <result property="votes"       column="votes"        />
+        <result property="benVotes"    column="ben_votes"    />
+        <result property="midVotes"    column="mid_votes"    />
+        <result property="leaderVotes" column="leader_votes" />
+        <result property="benAvg"      column="ben_avg"      />
+        <result property="midAvg"      column="mid_avg"      />
+        <result property="leaderAvg"   column="leader_avg"   />
+    </resultMap>
+
+    <resultMap type="com.ruoyi.poll.domain.vo.ScoreRowVo" id="BzSnapshotScoreResult">
+        <result property="targetId"    column="target_id"    />
+        <result property="mc"          column="mc"           />
+        <result property="szdw"        column="szdw"         />
+        <result property="deptType"    column="dept_type"    />
+        <result property="votes"       column="votes"        />
+        <result property="benVotes"    column="ben_votes"    />
+        <result property="midVotes"    column="mid_votes"    />
+        <result property="leaderVotes" column="leader_votes" />
+        <result property="benAvg"      column="ben_avg"      />
+        <result property="midAvg"      column="mid_avg"      />
+        <result property="leaderAvg"   column="leader_avg"   />
+        <result property="totalScore"  column="total_score"  />
+    </resultMap>
+
+    <resultMap type="com.ruoyi.poll.domain.vo.PollParticipationVo" id="BzParticipationResult">
+        <result property="targetId"  column="target_id" />
+        <result property="mc"        column="mc"        />
+        <result property="szdw"      column="szdw"      />
+        <result property="expected"  column="expected"  />
+        <result property="submitted" column="submitted" />
+    </resultMap>
+
+    <resultMap type="PollBzItemSnapshot" id="BzItemSnapshotResult">
+        <result property="id"        column="id"         />
+        <result property="taskId"    column="task_id"    />
+        <result property="targetId"  column="target_id"  />
+        <result property="itemNo"    column="item_no"    />
+        <result property="aCnt"      column="a_cnt"      />
+        <result property="bCnt"      column="b_cnt"      />
+        <result property="cCnt"      column="c_cnt"      />
+        <result property="dCnt"      column="d_cnt"      />
+        <result property="eCnt"      column="e_cnt"      />
+        <result property="createTime" column="create_time" />
+    </resultMap>
+
+    <select id="selectScoreRows" resultMap="BzScoreResult">
+        select t.id as target_id,
+               t.mc,
+               t.szdw,
+               t.dept_type,
+               count(r.id) as votes,
+               sum(case when r.identity_type = 'BEN' then 1 else 0 end) as ben_votes,
+               sum(case when r.identity_type = 'MID' then 1 else 0 end) as mid_votes,
+               sum(case when r.identity_type = 'LEADER' then 1 else 0 end) as leader_votes,
+               avg(case when r.identity_type = 'BEN' then r.overall_score end) as ben_avg,
+               avg(case when r.identity_type = 'MID' then r.overall_score end) as mid_avg,
+               avg(case when r.identity_type = 'LEADER' then r.overall_score end) as leader_avg
+        from poll_bz_target t
+        join poll_task tk on tk.id = #{taskId} and tk.batch_id = t.batch_id
+        left join poll_bz_result r on r.target_id = t.id and r.task_id = #{taskId}
+        where t.status = 0
+        group by t.id, t.mc, t.szdw, t.dept_type, t.sort
+        order by t.sort, t.id
+    </select>
+
+    <select id="selectScoreSnapshots" resultMap="BzSnapshotScoreResult">
+        select s.target_id,
+               t.mc,
+               t.szdw,
+               s.dept_type,
+               s.votes,
+               s.ben_votes,
+               s.mid_votes,
+               s.leader_votes,
+               s.ben_avg,
+               s.mid_avg,
+               s.leader_avg,
+               s.total_score
+        from poll_bz_score_snapshot s
+        join poll_bz_target t on t.id = s.target_id
+        where s.task_id = #{taskId}
+        order by s.total_score desc, t.sort, t.id
+    </select>
+
+    <select id="selectItemRowsByTarget" resultMap="BzItemRowResult">
+        select target_id, sub_items_json
+        from poll_bz_result
+        where task_id = #{taskId} and target_id = #{targetId}
+    </select>
+
+    <select id="selectAllItemSnapshots" resultMap="BzItemSnapshotResult">
+        select id, task_id, target_id, item_no, a_cnt, b_cnt, c_cnt, d_cnt, e_cnt, create_time
+        from poll_bz_item_snapshot
+        where task_id = #{taskId}
+        order by target_id, item_no
+    </select>
+
+    <select id="selectParticipation" resultMap="BzParticipationResult">
+        select t.id as target_id,
+               t.mc,
+               t.szdw,
+               count(d.id) as expected,
+               sum(case when d.status = 1 then 1 else 0 end) as submitted
+        from poll_bz_target t
+        join poll_task tk on tk.id = #{taskId} and tk.batch_id = t.batch_id
+        left join poll_bz_detail d on d.target_id = t.id and d.task_id = #{taskId}
+        where t.status = 0
+        group by t.id, t.mc, t.szdw, t.sort
+        order by t.sort, t.id
+    </select>
+
+    <resultMap type="com.ruoyi.poll.domain.vo.PollUnsentItem" id="BzUnsentResult">
+        <result property="userId"       column="user_id"       />
+        <result property="xm"           column="xm"            />
+        <result property="szdw"         column="szdw"          />
+        <result property="identityType" column="identity_type" />
+        <result property="total"        column="total"         />
+        <result property="done"         column="done"          />
+        <result property="remain"       column="remain"        />
+    </resultMap>
+
+    <resultMap type="com.ruoyi.poll.domain.vo.PollResultItemRow" id="BzItemRowResult">
+        <result property="targetId"     column="target_id"      />
+        <result property="subItemsJson" column="sub_items_json" />
+    </resultMap>
+
+    <resultMap type="com.ruoyi.poll.domain.vo.PollEvalItem" id="BzEvalResult">
+        <result property="detailId"     column="detail_id"     />
+        <result property="taskId"       column="task_id"       />
+        <result property="targetId"     column="target_id"     />
+        <result property="targetType"   column="target_type"   />
+        <result property="identityType" column="identity_type" />
+        <result property="mc"           column="mc"            />
+        <result property="szdw"         column="szdw"          />
+        <result property="zw"           column="zw"            />
+        <result property="sort"         column="sort"          />
+    </resultMap>
+
+    <select id="selectPending" resultMap="BzEvalResult">
+        select d.id as detail_id,
+               d.task_id,
+               d.target_id,
+               1 as target_type,
+               d.identity_type,
+               t.mc,
+               t.szdw,
+               null as zw,
+               t.sort
+        from poll_bz_detail d
+        join poll_bz_target t on t.id = d.target_id
+        join poll_task tk on tk.id = d.task_id
+        where d.user_id = #{userId} and d.status = 0 and tk.status = 0
+        order by t.sort, d.id
+    </select>
+
+    <select id="selectForm" resultMap="BzEvalResult">
+        select d.id as detail_id,
+               d.task_id,
+               d.target_id,
+               1 as target_type,
+               d.identity_type,
+               t.mc,
+               t.szdw,
+               null as zw,
+               t.sort
+        from poll_bz_detail d
+        join poll_bz_target t on t.id = d.target_id
+        join poll_task tk on tk.id = d.task_id
+        where d.id = #{detailId} and d.user_id = #{userId}
+          and d.status = 0 and tk.status = 0
+    </select>
+
+    <update id="markSubmitted">
+        update poll_bz_detail
+        set status = 1, submit_time = #{submitTime}
+        where id = #{detailId} and user_id = #{userId} and status = 0
+    </update>
+
+    <insert id="insertResult" parameterType="PollBzResult" useGeneratedKeys="true" keyProperty="id">
+        insert into poll_bz_result
+            (task_id, target_id, identity_type, ticket_code, overall_score, sub_items_json, create_time)
+        values
+            (#{taskId}, #{targetId}, #{identityType}, #{ticketCode}, #{overallScore}, #{subItemsJson}, curdate())
+    </insert>
+
+    <select id="countMyDetails" resultType="int">
+        select count(*) from poll_bz_detail d
+        join poll_task tk on tk.id = d.task_id
+        where d.user_id = #{userId} and tk.status = 0
+    </select>
+
+    <select id="countMySubmitted" resultType="int">
+        select count(*) from poll_bz_detail d
+        join poll_task tk on tk.id = d.task_id
+        where d.user_id = #{userId} and tk.status = 0 and d.status = 1
+    </select>
+
+    <select id="countDetails" resultType="int">
+        select count(*) from poll_bz_detail where task_id = #{taskId}
+    </select>
+
+    <select id="countSubmitted" resultType="int">
+        select count(*) from poll_bz_detail where task_id = #{taskId} and status = 1
+    </select>
+
+    <delete id="deleteDetails">
+        delete from poll_bz_detail where task_id = #{taskId}
+    </delete>
+
+    <insert id="insertDetails">
+        insert into poll_bz_detail (task_id, user_id, target_id, identity_type, status, create_time)
+        values
+        <foreach collection="list" item="item" separator=",">
+            (#{item.taskId}, #{item.userId}, #{item.targetId}, #{item.identityType}, 0, sysdate())
+        </foreach>
+    </insert>
+
+    <select id="selectMatrix" resultMap="BzDetailResult">
+        select #{taskId} as task_id,
+               u.id as user_id,
+               t.id as target_id,
+               case
+                   when u.current_identity = 'LEADER' then 'LEADER'
+                   when t.szdw = u.szdw then 'BEN'
+                   else 'MID'
+               end as identity_type
+        from poll_user u
+        join poll_task tk on tk.id = #{taskId}
+        join poll_bz_target t on t.batch_id = tk.batch_id and t.status = 0
+        where u.batch_id = tk.batch_id and u.status = '0'
+          and (u.current_identity = 'LEADER'
+               or t.szdw = u.szdw
+               or u.current_identity = 'MID')
+        order by u.id, t.sort
+    </select>
+
+    <select id="selectUnsubmitted" resultMap="BzUnsentResult">
+        select u.gh as user_id,
+               u.xm,
+               u.szdw,
+               d.identity_type,
+               count(*) as total,
+               sum(case when d.status = 1 then 1 else 0 end) as done,
+               sum(case when d.status = 0 then 1 else 0 end) as remain
+        from poll_bz_detail d
+        join poll_user u on u.id = d.user_id
+        where d.task_id = #{taskId}
+        group by u.gh, u.xm, u.szdw, d.identity_type
+        having remain &gt; 0
+        order by u.szdw, u.gh
+    </select>
+
+    <select id="countResults" resultType="int">
+        select count(*) from poll_bz_result where task_id = #{taskId}
+    </select>
+
+    <select id="selectScoreAgg" resultMap="BzScoreResult">
+        select r.target_id,
+               t.dept_type,
+               count(*) as votes,
+               sum(case when r.identity_type = 'BEN' then 1 else 0 end) as ben_votes,
+               sum(case when r.identity_type = 'MID' then 1 else 0 end) as mid_votes,
+               sum(case when r.identity_type = 'LEADER' then 1 else 0 end) as leader_votes,
+               avg(case when r.identity_type = 'BEN' then r.overall_score end) as ben_avg,
+               avg(case when r.identity_type = 'MID' then r.overall_score end) as mid_avg,
+               avg(case when r.identity_type = 'LEADER' then r.overall_score end) as leader_avg
+        from poll_bz_result r
+        join poll_bz_target t on t.id = r.target_id
+        where r.task_id = #{taskId}
+        group by r.target_id, t.dept_type
+    </select>
+
+    <select id="selectItemRows" resultMap="BzItemRowResult">
+        select target_id, sub_items_json from poll_bz_result where task_id = #{taskId}
+    </select>
+
+    <delete id="deleteScoreSnapshots">
+        delete from poll_bz_score_snapshot where task_id = #{taskId}
+    </delete>
+
+    <insert id="insertScoreSnapshots">
+        insert into poll_bz_score_snapshot
+            (task_id, target_id, dept_type, votes, ben_votes, mid_votes, leader_votes,
+             ben_avg, mid_avg, leader_avg, total_score, create_time)
+        values
+        <foreach collection="list" item="item" separator=",">
+            (#{item.taskId}, #{item.targetId}, #{item.deptType}, #{item.votes},
+             #{item.benVotes}, #{item.midVotes}, #{item.leaderVotes},
+             #{item.benAvg}, #{item.midAvg}, #{item.leaderAvg}, #{item.totalScore}, sysdate())
+        </foreach>
+    </insert>
+
+    <delete id="deleteItemSnapshots">
+        delete from poll_bz_item_snapshot where task_id = #{taskId}
+    </delete>
+
+    <insert id="insertItemSnapshots">
+        insert into poll_bz_item_snapshot
+            (task_id, target_id, item_no, a_cnt, b_cnt, c_cnt, d_cnt, e_cnt, create_time)
+        values
+        <foreach collection="list" item="item" separator=",">
+            (#{item.taskId}, #{item.targetId}, #{item.itemNo},
+             #{item.aCnt}, #{item.bCnt}, #{item.cCnt}, #{item.dCnt}, #{item.eCnt}, sysdate())
+        </foreach>
+    </insert>
+</mapper>

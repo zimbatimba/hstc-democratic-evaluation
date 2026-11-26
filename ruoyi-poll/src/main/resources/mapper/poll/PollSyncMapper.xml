@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.poll.mapper.PollSyncMapper">
+
+    <resultMap type="com.ruoyi.poll.domain.vo.PollAccountRow" id="AccountRowResult">
+        <result property="gh"           column="gh"            />
+        <result property="xm"           column="xm"            />
+        <result property="szdw"         column="szdw"          />
+        <result property="identityType" column="identity_type" />
+    </resultMap>
+
+    <resultMap type="SysUserSync" id="SysUserSyncResult">
+        <result property="id"         column="id"          />
+        <result property="userName"   column="user_name"   />
+        <result property="action"     column="action"      />
+        <result property="source"     column="source"      />
+        <result property="beforeJson" column="before_json" />
+        <result property="afterJson"  column="after_json"  />
+        <result property="message"    column="message"     />
+        <result property="createTime" column="create_time" />
+    </resultMap>
+
+    <select id="selectPending" resultMap="AccountRowResult">
+        select u.gh, u.xm, u.szdw, u.current_identity as identity_type
+        from poll_user u
+        where u.batch_id = #{batchId} and u.status = '0'
+          and not exists (select 1 from sys_user s where s.user_name = u.gh)
+        order by u.gh
+    </select>
+
+    <insert id="insertAccount">
+        insert into sys_user
+            (user_name, nick_name, user_type, password, status, del_flag, create_by, create_time)
+        select #{gh}, #{nickName}, '00', #{password}, '0', '0', 'admin', now()
+        from dual
+        where not exists (select 1 from sys_user where user_name = #{gh})
+    </insert>
+
+    <select id="selectUserIdByUserName" resultType="java.lang.Long">
+        select user_id from sys_user where user_name = #{gh} and del_flag = '0'
+    </select>
+
+    <insert id="insertUserRole">
+        insert into sys_user_role (user_id, role_id)
+        select #{userId}, #{roleId} from dual
+        where not exists (select 1 from sys_user_role where user_id = #{userId} and role_id = #{roleId})
+    </insert>
+
+    <insert id="insertSyncLog" parameterType="SysUserSync" useGeneratedKeys="true" keyProperty="id">
+        insert into sys_user_sync
+            (user_name, action, source, before_json, after_json, message, create_time)
+        values
+            (#{userName}, #{action}, #{source}, #{beforeJson}, #{afterJson}, #{message}, sysdate())
+    </insert>
+
+    <select id="selectSyncLog" parameterType="SysUserSync" resultMap="SysUserSyncResult">
+        select id, user_name, action, source, before_json, after_json, message, create_time
+        from sys_user_sync
+        <where>
+            <if test="userName != null and userName != ''">and user_name like concat('%', #{userName}, '%')</if>
+            <if test="action != null and action != ''">and action = #{action}</if>
+            <if test="source != null and source != ''">and source = #{source}</if>
+        </where>
+        order by id desc
+    </select>
+</mapper>

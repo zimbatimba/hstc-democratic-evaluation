@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.poll.mapper.PollTaskMapper">
+
+    <resultMap type="PollTask" id="PollTaskResult">
+        <result property="id"         column="id"          />
+        <result property="batchId"    column="batch_id"    />
+        <result property="taskName"   column="task_name"   />
+        <result property="taskYear"   column="task_year"   />
+        <result property="targetType" column="target_type" />
+        <result property="status"     column="status"      />
+        <result property="weightJson" column="weight_json" />
+        <result property="createBy"     column="create_by"   />
+        <result property="createTime"   column="create_time" />
+        <result property="archiveTime"  column="archive_time"/>
+        <result property="archiveBy"    column="archive_by"  />
+    </resultMap>
+
+    <sql id="selectPollTaskVo">
+        select t.id,
+               t.batch_id,
+               t.target_type,
+               t.status,
+               t.create_by,
+               t.create_time,
+               t.weight_json,
+               t.archive_time,
+               t.archive_by,
+               b.batch_year as task_year,
+               concat(b.batch_name, ' · ',
+                      case t.target_type when 1 then '领导班子' else '中层干部' end) as task_name
+        from poll_task t
+        join poll_batch b on b.id = t.batch_id
+    </sql>
+
+    <select id="selectPollTaskList" parameterType="PollTask" resultMap="PollTaskResult">
+        <include refid="selectPollTaskVo"/>
+        <where>
+            <if test="batchId != null">and t.batch_id = #{batchId}</if>
+            <if test="taskName != null and taskName != ''">and b.batch_name like concat('%', #{taskName}, '%')</if>
+            <if test="taskYear != null and taskYear != ''">and b.batch_year = #{taskYear}</if>
+            <if test="targetType != null">and t.target_type = #{targetType}</if>
+            <if test="status != null">and t.status = #{status}</if>
+        </where>
+        order by t.id desc
+    </select>
+
+    <select id="selectPollTaskById" parameterType="Long" resultMap="PollTaskResult">
+        <include refid="selectPollTaskVo"/>
+        where t.id = #{id}
+    </select>
+
+    <!-- 当前正在跑的那一届：同类型里 status=0 的最新一条 -->
+    <select id="selectCurrentTask" resultMap="PollTaskResult">
+        <include refid="selectPollTaskVo"/>
+        where t.target_type = #{targetType} and t.status = 0
+        order by t.id desc
+        limit 1
+    </select>
+
+    <insert id="insertPollTask" parameterType="PollTask" useGeneratedKeys="true" keyProperty="id">
+        insert into poll_task
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="batchId != null">batch_id,</if>
+            <if test="targetType != null">target_type,</if>
+            <if test="status != null">status,</if>
+            <if test="createBy != null">create_by,</if>
+            create_time,
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="batchId != null">#{batchId},</if>
+            <if test="targetType != null">#{targetType},</if>
+            <if test="status != null">#{status},</if>
+            <if test="createBy != null">#{createBy},</if>
+            sysdate(),
+        </trim>
+    </insert>
+
+    <update id="updatePollTask" parameterType="PollTask">
+        update poll_task
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="targetType != null">target_type = #{targetType},</if>
+            <if test="status != null">status = #{status},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deletePollTaskByIds">
+        delete from poll_task where id in
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <!-- 冻结本版权重：只改这一列，不动其它字段 -->
+    <update id="updateWeightJson">
+        update poll_task set weight_json = #{weightJson} where id = #{id}
+    </update>
+    <select id="selectByBatchAndType" resultMap="PollTaskResult">
+        <include refid="selectPollTaskVo"/>
+        where t.batch_id = #{batchId} and t.target_type = #{targetType}
+    </select>
+
+    <select id="selectPollTaskListByBatch" resultMap="PollTaskResult">
+        <include refid="selectPollTaskVo"/>
+        where t.batch_id = #{batchId}
+    </select>
+    <select id="selectCurrentTaskByBatch" resultMap="PollTaskResult">
+        <include refid="selectPollTaskVo"/>
+        where t.batch_id = #{batchId} and t.status = 0
+        limit 1
+    </select>
+
+    <select id="selectPollTaskByIdForUpdate" resultMap="PollTaskResult">
+        <include refid="selectPollTaskVo"/>
+        where t.id = #{id}
+        for update
+    </select>
+
+    <update id="finishTask">
+        update poll_task
+        set status = 1,
+            archive_time = sysdate(),
+            archive_by = #{archiveBy}
+        where id = #{id}
+    </update>
+
+    <update id="clearWeightJson">
+        update poll_task set weight_json = null where id = #{id}
+    </update>
+</mapper>

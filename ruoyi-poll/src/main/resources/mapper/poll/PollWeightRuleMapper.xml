@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.poll.mapper.PollWeightRuleMapper">
+
+    <resultMap type="PollWeightRule" id="PollWeightRuleResult">
+        <result property="id"           column="id"            />
+        <result property="deptType"     column="dept_type"     />
+        <result property="identityType" column="identity_type" />
+        <result property="weight"       column="weight"        />
+    </resultMap>
+
+    <resultMap type="com.ruoyi.poll.domain.vo.PollFrozenTaskVo" id="FrozenTaskResult">
+        <result property="id"          column="id"           />
+        <result property="batchId"     column="batch_id"     />
+        <result property="targetType"  column="target_type"  />
+        <result property="status"      column="status"       />
+        <result property="taskName"    column="task_name"    />
+        <result property="archiveTime" column="archive_time" />
+    </resultMap>
+
+    <sql id="selectPollWeightRuleVo">
+        select id, dept_type, identity_type, weight from poll_weight_rule
+    </sql>
+
+    <select id="selectPollWeightRuleList" parameterType="PollWeightRule" resultMap="PollWeightRuleResult">
+        <include refid="selectPollWeightRuleVo"/>
+        <where>
+            <if test="deptType != null">and dept_type = #{deptType}</if>
+            <if test="identityType != null and identityType != ''">and identity_type = #{identityType}</if>
+        </where>
+        order by dept_type, field(identity_type, 'BEN', 'MID', 'LEADER')
+    </select>
+
+    <select id="selectByDeptType" parameterType="Long" resultMap="PollWeightRuleResult">
+        <include refid="selectPollWeightRuleVo"/>
+        where dept_type = #{deptType}
+        order by field(identity_type, 'BEN', 'MID', 'LEADER')
+    </select>
+
+    <select id="selectByDeptAndIdentity" resultMap="PollWeightRuleResult">
+        <include refid="selectPollWeightRuleVo"/>
+        where dept_type = #{deptType} and identity_type = #{identityType}
+    </select>
+
+    <insert id="insertPollWeightRule" parameterType="PollWeightRule" useGeneratedKeys="true" keyProperty="id">
+        insert into poll_weight_rule (dept_type, identity_type, weight)
+        values (#{deptType}, #{identityType}, #{weight})
+    </insert>
+
+    <update id="updatePollWeightRule" parameterType="PollWeightRule">
+        update poll_weight_rule
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="deptType != null">dept_type = #{deptType},</if>
+            <if test="identityType != null and identityType != ''">identity_type = #{identityType},</if>
+            <if test="weight != null">weight = #{weight},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <update id="updateWeight">
+        update poll_weight_rule set weight = #{weight} where id = #{id}
+    </update>
+
+    <delete id="deletePollWeightRuleByIds">
+        delete from poll_weight_rule where id in
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <select id="selectFrozenTasks" resultMap="FrozenTaskResult">
+        select t.id, t.batch_id, t.target_type, t.status, t.archive_time,
+               concat(b.batch_name, ' · ',
+                      case t.target_type when 1 then '班子' else '干部' end) as task_name
+        from poll_task t
+        join poll_batch b on b.id = t.batch_id
+        where t.weight_json is not null and t.weight_json != ''
+        order by t.id
+    </select>
+</mapper>
