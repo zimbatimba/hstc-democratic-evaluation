@@ -13,6 +13,7 @@ import com.ruoyi.poll.domain.PollBzScoreSnapshot;
 import com.ruoyi.poll.domain.vo.PollEvalItem;
 import com.ruoyi.poll.domain.vo.PollParticipationVo;
 import com.ruoyi.poll.domain.vo.PollResultItemRow;
+import com.ruoyi.poll.domain.vo.PollUnmatchedUserVo;
 import com.ruoyi.poll.domain.vo.PollUnsentItem;
 import com.ruoyi.poll.domain.vo.ScoreRowVo;
 
@@ -37,6 +38,9 @@ public interface PollBzMapper
     List<PollUnsentItem> selectUnsubmitted(@Param("taskId") Long taskId);
 
     int countResults(@Param("taskId") Long taskId);
+
+    /** 下发预检：本单位在对象表中匹配不到的评议人（BEN 身份） */
+    List<PollUnmatchedUserVo> selectUnmatchedBenUsers(@Param("batchId") Long batchId);
 
     /** 结果按对象聚合：票数、三档票数/均分、dept_type */
     List<ScoreRowVo> selectScoreAgg(@Param("taskId") Long taskId);

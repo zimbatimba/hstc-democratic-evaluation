@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.ruoyi.poll.domain.vo.PollEvalItem;
 import com.ruoyi.poll.domain.vo.PollResultInsertBo;
+import com.ruoyi.poll.domain.vo.PollUnmatchedUserVo;
 import com.ruoyi.poll.domain.vo.PollUnsentItem;
 
 /**
@@ -39,4 +40,7 @@ public interface DetailStore
     int countMySubmitted(Long userId);
 
     List<PollUnsentItem> selectUnsubmitted(Long taskId);
+
+    /** 下发预检：本单位匹配不到对象的评议人 */
+    List<PollUnmatchedUserVo> selectUnmatchedBenUsers(Long batchId);
 }

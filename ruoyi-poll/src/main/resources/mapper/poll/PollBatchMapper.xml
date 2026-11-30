@@ -86,19 +86,19 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <insert id="copyUsersFromBatch">
         insert into poll_user (batch_id, gh, xm, szdw, current_identity, status, create_time)
-        select #{toBatchId}, gh, xm, szdw, current_identity, status, sysdate()
+        select #{toBatchId}, gh, xm, szdw, current_identity, 0, sysdate()
         from poll_user where batch_id = #{fromBatchId}
     </insert>
 
     <insert id="copyBzTargetsFromBatch">
         insert into poll_bz_target (batch_id, dept_type, mc, szdw, `sort`, status, create_time)
-        select #{toBatchId}, dept_type, mc, szdw, `sort`, status, sysdate()
+        select #{toBatchId}, dept_type, mc, szdw, `sort`, 0, sysdate()
         from poll_bz_target where batch_id = #{fromBatchId}
     </insert>
 
     <insert id="copyGbTargetsFromBatch">
         insert into poll_gb_target (batch_id, gh, dept_type, mc, szdw, zw, `sort`, status, create_time)
-        select #{toBatchId}, gh, dept_type, mc, szdw, zw, `sort`, status, sysdate()
+        select #{toBatchId}, gh, dept_type, mc, szdw, zw, `sort`, 0, sysdate()
         from poll_gb_target where batch_id = #{fromBatchId}
     </insert>
 

@@ -38,6 +38,12 @@ public class PollConstants
     /** 任务状态：已结束 */
     public static final long TASK_FINISHED = 1L;
 
+    /** 届次状态：进行中 */
+    public static final long BATCH_RUNNING = 0L;
+
+    /** 届次状态：已结束 */
+    public static final long BATCH_FINISHED = 1L;
+
     /** 明细状态：未交 */
     public static final long DETAIL_UNSUBMITTED = 0L;
 

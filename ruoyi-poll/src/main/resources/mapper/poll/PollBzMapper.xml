@@ -193,9 +193,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <update id="markSubmitted">
-        update poll_bz_detail
-        set status = 1, submit_time = #{submitTime}
-        where id = #{detailId} and user_id = #{userId} and status = 0
+        update poll_bz_detail d
+        join poll_task tk on tk.id = d.task_id
+        set d.status = 1, d.submit_time = #{submitTime}
+        where d.id = #{detailId} and d.user_id = #{userId}
+          and d.status = 0 and tk.status = 0 and tk.archive_time is null
     </update>
 
     <insert id="insertResult" parameterType="PollBzResult" useGeneratedKeys="true" keyProperty="id">
@@ -243,7 +245,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                t.id as target_id,
                case
                    when u.current_identity = 'LEADER' then 'LEADER'
-                   when t.szdw = u.szdw then 'BEN'
+                   when trim(t.szdw) = trim(u.szdw) then 'BEN'
                    else 'MID'
                end as identity_type
         from poll_user u
@@ -251,7 +253,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         join poll_bz_target t on t.batch_id = tk.batch_id and t.status = 0
         where u.batch_id = tk.batch_id and u.status = '0'
           and (u.current_identity = 'LEADER'
-               or t.szdw = u.szdw
+               or trim(t.szdw) = trim(u.szdw)
                or u.current_identity = 'MID')
         order by u.id, t.sort
     </select>
@@ -276,20 +278,34 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         select count(*) from poll_bz_result where task_id = #{taskId}
     </select>
 
+    <select id="selectUnmatchedBenUsers" resultType="com.ruoyi.poll.domain.vo.PollUnmatchedUserVo">
+        select u.gh, u.xm, u.szdw
+        from poll_user u
+        where u.batch_id = #{batchId} and u.status = '0'
+          and u.current_identity not in ('LEADER', 'MID')
+          and not exists (
+              select 1 from poll_bz_target t
+              where t.batch_id = u.batch_id and t.status = 0
+                and trim(t.szdw) = trim(u.szdw)
+          )
+        order by u.szdw, u.gh
+    </select>
+
     <select id="selectScoreAgg" resultMap="BzScoreResult">
-        select r.target_id,
+        select t.id as target_id,
                t.dept_type,
-               count(*) as votes,
+               count(r.id) as votes,
                sum(case when r.identity_type = 'BEN' then 1 else 0 end) as ben_votes,
                sum(case when r.identity_type = 'MID' then 1 else 0 end) as mid_votes,
                sum(case when r.identity_type = 'LEADER' then 1 else 0 end) as leader_votes,
                avg(case when r.identity_type = 'BEN' then r.overall_score end) as ben_avg,
                avg(case when r.identity_type = 'MID' then r.overall_score end) as mid_avg,
                avg(case when r.identity_type = 'LEADER' then r.overall_score end) as leader_avg
-        from poll_bz_result r
-        join poll_bz_target t on t.id = r.target_id
-        where r.task_id = #{taskId}
-        group by r.target_id, t.dept_type
+        from poll_bz_target t
+        join poll_task tk on tk.id = #{taskId} and tk.batch_id = t.batch_id
+        left join poll_bz_result r on r.target_id = t.id and r.task_id = #{taskId}
+        where t.status = 0
+        group by t.id, t.dept_type
     </select>
 
     <select id="selectItemRows" resultMap="BzItemRowResult">

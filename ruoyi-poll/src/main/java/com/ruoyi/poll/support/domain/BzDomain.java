@@ -27,6 +27,7 @@ import com.ruoyi.poll.domain.vo.PollResultInsertBo;
 import com.ruoyi.poll.domain.vo.PollResultItemRow;
 import com.ruoyi.poll.domain.vo.PollTargetRow;
 import com.ruoyi.poll.domain.vo.PollTargetVo;
+import com.ruoyi.poll.domain.vo.PollUnmatchedUserVo;
 import com.ruoyi.poll.domain.vo.PollUnsentItem;
 import com.ruoyi.poll.domain.vo.ScoreRowVo;
 import com.ruoyi.poll.mapper.PollBzMapper;
@@ -227,6 +228,12 @@ public class BzDomain implements PollDomain
     public int countResults(Long taskId)
     {
         return mapper.countResults(taskId);
+    }
+
+    @Override
+    public List<PollUnmatchedUserVo> selectUnmatchedBenUsers(Long batchId)
+    {
+        return mapper.selectUnmatchedBenUsers(batchId);
     }
 
     @Override

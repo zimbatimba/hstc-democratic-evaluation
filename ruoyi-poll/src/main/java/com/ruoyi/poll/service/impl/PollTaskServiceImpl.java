@@ -19,11 +19,13 @@ import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.poll.constant.PollConstants;
 import com.ruoyi.poll.constant.PollEnums.TargetType;
+import com.ruoyi.poll.domain.PollBatch;
 import com.ruoyi.poll.domain.PollTask;
 import com.ruoyi.poll.domain.PollWeightRule;
 import com.ruoyi.poll.domain.vo.PollItemAgg;
 import com.ruoyi.poll.domain.vo.PollResultItemRow;
 import com.ruoyi.poll.domain.vo.PollTaskProgressVo;
+import com.ruoyi.poll.domain.vo.PollUnmatchedUserVo;
 import com.ruoyi.poll.domain.vo.PollUnsentItem;
 import com.ruoyi.poll.domain.vo.ScoreRowVo;
 import com.ruoyi.poll.mapper.PollBatchMapper;
@@ -91,9 +93,14 @@ public class PollTaskServiceImpl implements IPollTaskService
         {
             throw new ServiceException("任务类型只能是 1（班子）或 2（干部）");
         }
-        if (pollBatchMapper.selectPollBatchById(pollTask.getBatchId()) == null)
+        PollBatch batch = pollBatchMapper.selectPollBatchById(pollTask.getBatchId());
+        if (batch == null)
         {
             throw new ServiceException("届不存在");
+        }
+        if (batch.getStatus() != null && batch.getStatus() == PollConstants.BATCH_FINISHED)
+        {
+            throw new ServiceException("届次已结束，不能再创建任务");
         }
         PollTask exists = pollTaskMapper.selectByBatchAndType(pollTask.getBatchId(), pollTask.getTargetType());
         if (exists != null)
@@ -151,6 +158,15 @@ public class PollTaskServiceImpl implements IPollTaskService
         {
             throw new ServiceException("任务已结束，不能再下发");
         }
+        PollBatch batch = pollBatchMapper.selectPollBatchById(task.getBatchId());
+        if (batch == null)
+        {
+            throw new ServiceException("届不存在");
+        }
+        if (batch.getStatus() != null && batch.getStatus() == PollConstants.BATCH_FINISHED)
+        {
+            throw new ServiceException("届次已结束，不能下发");
+        }
         pollGuard.assertNoVotes(taskId);
 
         if (pollBatchMapper.countUsers(task.getBatchId()) <= 0)
@@ -164,6 +180,26 @@ public class PollTaskServiceImpl implements IPollTaskService
         if (pollWeightRuleMapper.selectPollWeightRuleList(new PollWeightRule()).size() != 6)
         {
             throw new ServiceException("权重规则不完整（应为 6 行），不能下发");
+        }
+
+        List<PollUnmatchedUserVo> unmatched = domainRouter.details(task.getTargetType())
+                .selectUnmatchedBenUsers(task.getBatchId());
+        if (unmatched != null && !unmatched.isEmpty())
+        {
+            StringBuilder message = new StringBuilder("以下评议人的单位在本届对象中匹配不到，请先修正单位名称：");
+            int limit = Math.min(unmatched.size(), 10);
+            for (int i = 0; i < limit; i++)
+            {
+                PollUnmatchedUserVo user = unmatched.get(i);
+                message.append(i == 0 ? "" : "；")
+                        .append(user.getGh()).append(" ").append(user.getXm())
+                        .append("（").append(user.getSzdw()).append("）");
+            }
+            if (unmatched.size() > limit)
+            {
+                message.append("；等共 ").append(unmatched.size()).append(" 人");
+            }
+            throw new ServiceException(message.toString());
         }
 
         int total = domainRouter.details(task.getTargetType()).dispatch(taskId);
@@ -240,6 +276,16 @@ public class PollTaskServiceImpl implements IPollTaskService
 
         DetailStore details = domainRouter.details(task.getTargetType());
         ResultStore results = domainRouter.results(task.getTargetType());
+        int detailCount = details.countDetails(taskId);
+        if (detailCount == 0)
+        {
+            throw new ServiceException("任务还没有下发明细，不能归档");
+        }
+        if (StringUtils.isEmpty(task.getWeightJson()))
+        {
+            throw new ServiceException("任务还没有完成下发（权重未冻结），不能归档");
+        }
+
         int submitted = details.countSubmitted(taskId);
         int resultCount = details.countResults(taskId);
         if (submitted != resultCount)

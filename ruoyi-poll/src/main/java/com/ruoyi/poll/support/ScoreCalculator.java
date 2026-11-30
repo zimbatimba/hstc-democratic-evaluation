@@ -122,7 +122,7 @@ public final class ScoreCalculator
     }
 
     /**
-     * 就地排名：按总分降序，同分并列（1,1,3）；无有效票不参与排名。
+     * 就地排名：按总分降序，同分并列、后续名次跳过（1,2,2,4）；无有效票不参与排名。
      * 同时回填 noVote / sampleInsufficient。
      */
     public static void rank(List<ScoreRowVo> rows)
