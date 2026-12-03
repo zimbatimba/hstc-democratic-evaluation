@@ -45,6 +45,23 @@ user:
     # 密码锁定时间（默认10分钟）
     lockTime: 10
 
+# 中层干部民主测评（poll 模块）集成开关
+poll:
+  # 数据中心 api（学校《系统api文档》“数据 api”）：只同步教师信息，默认关闭，按需手动触发
+  # 方案见 docs/db-design/UNIFIED-AUTH-DATA-API-2026-12-03.md
+  datacenter:
+    # 总开关：未开启时 /poll/teacher/sync 直接拒绝，不发任何外部请求
+    enabled: false
+    # 数据中心服务地址，例如 https://data.example.edu.cn
+    base-url: ${POLL_DATACENTER_BASE_URL:}
+    # 权限 token（统一认证 api 换取），走环境变量注入，勿提交真实值
+    token: ${POLL_DATACENTER_TOKEN:}
+    # 教师信息接口路径
+    teacher-path: /api/v1/teachers
+    # 超时（毫秒）
+    connect-timeout: 3000
+    read-timeout: 5000
+
 # Spring配置
 spring:
   # 资源信息

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.poll.mapper.PollTeacherMapper">
+
+    <resultMap type="PollTeacherInfo" id="PollTeacherInfoResult">
+        <result property="id"           column="id"             />
+        <result property="gh"           column="gh"             />
+        <result property="xm"           column="xm"             />
+        <result property="szdw"         column="szdw"           />
+        <result property="status"       column="status"         />
+        <result property="lastSyncTime" column="last_sync_time" />
+        <result property="createTime"   column="create_time"    />
+        <result property="updateTime"   column="update_time"    />
+    </resultMap>
+
+    <sql id="selectTeacherVo">
+        select id, gh, xm, szdw, status, last_sync_time, create_time, update_time
+        from poll_teacher
+    </sql>
+
+    <select id="selectTeacherList" parameterType="PollTeacherInfo" resultMap="PollTeacherInfoResult">
+        <include refid="selectTeacherVo"/>
+        <where>
+            <if test="gh != null and gh != ''"> and gh like concat('%', #{gh}, '%')</if>
+            <if test="xm != null and xm != ''"> and xm like concat('%', #{xm}, '%')</if>
+            <if test="szdw != null and szdw != ''"> and szdw like concat('%', #{szdw}, '%')</if>
+            <if test="status != null and status != ''"> and status = #{status}</if>
+        </where>
+        order by gh
+    </select>
+
+    <!-- 数据中心按需同步：唯一键 uk_gh 冲突时只更新可变字段，不删除本地数据 -->
+    <insert id="upsertBatch">
+        insert into poll_teacher (gh, xm, szdw, status, last_sync_time, create_time, update_time)
+        values
+        <foreach collection="list" item="item" separator=",">
+            (#{item.gh}, #{item.xm}, #{item.szdw}, #{item.status}, #{item.lastSyncTime}, now(), now())
+        </foreach>
+        on duplicate key update
+            xm = values(xm),
+            szdw = values(szdw),
+            status = values(status),
+            last_sync_time = values(last_sync_time),
+            update_time = now()
+    </insert>
+
+</mapper>

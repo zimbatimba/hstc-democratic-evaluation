@@ -8,7 +8,7 @@ spring:
             master:
                 url: jdbc:mysql://192.168.12.36:3307/pollcz?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=GMT%2B8
                 username: polltest
-                password: CHANGE_ME
+                password: Test.0123
             # 从库数据源
             slave:
                 # 从数据源开关/默认关闭
